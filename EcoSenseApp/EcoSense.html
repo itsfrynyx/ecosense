@@ -307,7 +307,10 @@ input[type=number]{width:84px;padding:8px 10px;border-radius:8px;border:1px soli
   function rnd(a,b){ return a + Math.random()*(b-a); }
   function pad(n){ return (n<10?'0':'')+n; }
   function date(t){ var d = new Date(t); return pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear(); }
-  function clock(t){ var d = new Date(t); return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds()); }
+  function clock(t, showSeconds){
+    var d = new Date(t), hour = d.getHours();
+    return (hour % 12 || 12)+':'+pad(d.getMinutes())+(showSeconds ? ':'+pad(d.getSeconds()) : '')+(hour < 12 ? ' AM' : ' PM');
+  }
   function requestApi(action, payload, params){
     var query = 'api.php?action='+encodeURIComponent(action);
     if(params){
@@ -457,7 +460,8 @@ input[type=number]{width:84px;padding:8px 10px;border-radius:8px;border:1px soli
     var labelY = Math.max(T+10, Math.min(H-B-2, ly));
     s += '<rect x="'+(x(data.length-1)+7).toFixed(1)+'" y="'+(labelY-10).toFixed(1)+'" width="49" height="18" rx="4" fill="var(--surface)" opacity=".94"/>';
     s += '<text x="'+(x(data.length-1)+10).toFixed(1)+'" y="'+(labelY+4).toFixed(1)+'" text-anchor="start" fill="'+color+'" style="font-weight:600">'+latestValue+' '+unit+'</text>';
-    s += '<text x="'+L+'" y="'+(H-3)+'">'+clock(data[0].t)+'</text><text x="'+(W-R)+'" y="'+(H-3)+'" text-anchor="end">'+clock(data[data.length-1].t)+'</text>';
+    s += '<text x="'+L+'" y="'+(H-3)+'">'+clock(data[0].t)+'</text>';
+    if(data.length > 1) s += '<text x="'+(W-R)+'" y="'+(H-3)+'" text-anchor="end">'+clock(data[data.length-1].t)+'</text>';
     svg.innerHTML = s;
     return { lo:Math.min.apply(null, vals), hi:Math.max.apply(null, vals) };
   }
@@ -473,7 +477,11 @@ input[type=number]{width:84px;padding:8px 10px;border-radius:8px;border:1px soli
     }
     $('tempRange').textContent = a.lo.toFixed(1)+' to '+a.hi.toFixed(1)+' °C';
     $('humRange').textContent = Math.round(b.lo)+' to '+Math.round(b.hi)+' %';
-    var d = readings.slice(-N); $('rangeLabel').textContent = clock(d[0].t)+' to '+clock(d[d.length-1].t);
+    var d = readings.slice(-N), start = d[0].t, end = d[d.length-1].t;
+    var spansDays = date(start) !== date(end);
+    var startLabel = (spansDays ? date(start)+' ' : '')+clock(start);
+    var endLabel = (spansDays ? date(end)+' ' : '')+clock(end);
+    $('rangeLabel').textContent = startLabel === endLabel ? startLabel : startLabel+' to '+endLabel;
   }
 
   var filter = 'all';
@@ -490,7 +498,7 @@ input[type=number]{width:84px;padding:8px 10px;border-radius:8px;border:1px soli
         return;
       }
       $('rows').innerHTML = data.readings.length ? data.readings.map(function(r){
-        return '<tr><td class="num">'+date(r.t)+'</td><td class="num">'+clock(r.t)+'</td><td class="r num'+(r.temp>settings.tHigh?' hi':'')+'">'+r.temp.toFixed(1)+'</td><td class="r num'+(r.hum>settings.hHigh?' hi':'')+'">'+Math.round(r.hum)+'</td><td><span class="pill '+(r.rain?'rain':'dry')+'">'+(r.rain?'Rain':'Dry')+'</span></td></tr>';
+        return '<tr><td class="num">'+date(r.t)+'</td><td class="num">'+clock(r.t, true)+'</td><td class="r num'+(r.temp>settings.tHigh?' hi':'')+'">'+r.temp.toFixed(1)+'</td><td class="r num'+(r.hum>settings.hHigh?' hi':'')+'">'+Math.round(r.hum)+'</td><td><span class="pill '+(r.rain?'rain':'dry')+'">'+(r.rain?'Rain':'Dry')+'</span></td></tr>';
       }).join('') : '<tr><td colspan="5" class="empty">No readings match this filter yet.</td></tr>';
       $('summary').innerHTML = '<span>Matching readings <b>'+historyTotal+'</b></span>';
       $('historyPagination').hidden = pageCount<=1;
@@ -508,7 +516,7 @@ input[type=number]{width:84px;padding:8px 10px;border-radius:8px;border:1px soli
 
   function renderLog(){
     $('log').innerHTML = alerts.length ? alerts.map(function(a){
-      return '<li class="'+a.kind+'"><div><b>'+a.title+'</b><div class="sub" style="margin:2px 0 0">'+a.text+'</div></div><time>'+date(a.t)+' '+clock(a.t)+'</time></li>';
+      return '<li class="'+a.kind+'"><div><b>'+a.title+'</b><div class="sub" style="margin:2px 0 0">'+a.text+'</div></div><time>'+date(a.t)+' '+clock(a.t, true)+'</time></li>';
     }).join('') : '<li class="empty">No alerts yet.</li>';
   }
 
