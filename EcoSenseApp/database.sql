@@ -1,0 +1,48 @@
+CREATE DATABASE IF NOT EXISTS ecosense_db
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+USE ecosense_db;
+
+CREATE TABLE IF NOT EXISTS readings (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  temperature DECIMAL(5,2) NOT NULL,
+  humidity DECIMAL(5,2) NOT NULL,
+  rain TINYINT(1) NOT NULL,
+  raw_value SMALLINT UNSIGNED NOT NULL,
+  recorded_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id),
+  KEY idx_readings_recorded_at (recorded_at)
+);
+
+CREATE TABLE IF NOT EXISTS alerts (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  kind VARCHAR(16) NOT NULL,
+  title VARCHAR(100) NOT NULL,
+  message VARCHAR(500) NOT NULL,
+  occurred_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id),
+  KEY idx_alerts_occurred_at (occurred_at)
+);
+
+CREATE TABLE IF NOT EXISTS app_migrations (
+  migration_key VARCHAR(64) NOT NULL,
+  completed_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (migration_key)
+);
+
+ALTER TABLE readings
+  MODIFY recorded_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3);
+
+CREATE TABLE IF NOT EXISTS settings (
+  id TINYINT UNSIGNED NOT NULL,
+  temperature_high DECIMAL(4,1) NOT NULL DEFAULT 35,
+  humidity_high DECIMAL(4,1) NOT NULL DEFAULT 90,
+  led_enabled TINYINT(1) NOT NULL DEFAULT 1,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id)
+);
+
+INSERT INTO settings (id, temperature_high, humidity_high, led_enabled)
+VALUES (1, 35, 90, 1)
+ON DUPLICATE KEY UPDATE id = VALUES(id);

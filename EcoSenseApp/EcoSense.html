@@ -1,0 +1,596 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>EcoSense</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: phone-first field console. Header with device status, three tabs (Dashboard, History, Alerts), one column on phone, two columns on wide screens. */
+:root{
+  --bg:#eef3ec; --surface:#ffffff; --surface-2:#f4f8f2; --ink:#16261b; --muted:#587060; --line:#d6e0d3;
+  --leaf:#2b7a35; --leaf-ink:#ffffff; --temp:#c0412c; --hum:#1b5fb4; --rain:#c97800; --bad:#b3261e;
+  --rain-tint:rgba(201,120,0,.14); --good-tint:rgba(43,122,53,.12); --bad-tint:rgba(179,38,30,.10);
+  --font-display:"Bricolage Grotesque","IBM Plex Sans",system-ui,sans-serif;
+  --font-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-data:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1912; --surface:#16251b; --surface-2:#1b2d21; --ink:#e5efe6; --muted:#8fa795; --line:#27402f;
+    --leaf:#5cc068; --leaf-ink:#0b1a0f; --temp:#ff8068; --hum:#6fabff; --rain:#ffb43d; --bad:#ff8a80;
+    --rain-tint:rgba(255,180,61,.16); --good-tint:rgba(92,192,104,.14); --bad-tint:rgba(255,138,128,.14);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1912; --surface:#16251b; --surface-2:#1b2d21; --ink:#e5efe6; --muted:#8fa795; --line:#27402f;
+  --leaf:#5cc068; --leaf-ink:#0b1a0f; --temp:#ff8068; --hum:#6fabff; --rain:#ffb43d; --bad:#ff8a80;
+  --rain-tint:rgba(255,180,61,.16); --good-tint:rgba(92,192,104,.14); --bad-tint:rgba(255,138,128,.14);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.45;
+  padding-block:0 84px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:980px;margin:0 auto}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--leaf);outline-offset:2px}
+.num{font-family:var(--font-data);font-variant-numeric:tabular-nums}
+
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding-block:18px 14px}
+.brand{display:flex;align-items:baseline;gap:10px;min-width:0}
+.brand h1{font:700 26px/1 var(--font-display);margin:0;letter-spacing:-.02em}
+.brand span{color:var(--muted);font-size:13px}
+.status{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--leaf);box-shadow:0 0 0 0 var(--leaf);animation:pulse 2s infinite}
+.dot.off{background:var(--muted);animation:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--leaf) 55%,transparent)}70%{box-shadow:0 0 0 8px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.demo-tag{font:500 11px var(--font-data);letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line);border-radius:99px;padding:3px 9px;color:var(--muted)}
+
+nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);
+  display:flex;justify-content:center;gap:4px;padding:8px max(16px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+nav button{flex:1;max-width:220px;background:none;border:0;border-radius:10px;padding:10px 8px;font-weight:500;color:var(--muted);cursor:pointer}
+nav button[aria-selected="true"]{background:var(--good-tint);color:var(--leaf);font-weight:600}
+nav .badge[hidden]{display:none}
+nav .badge{display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;border-radius:99px;background:var(--rain);color:#fff;font:600 11px/18px var(--font-data)}
+@media (min-width:760px){
+  nav{position:sticky;top:env(safe-area-inset-top,0px);bottom:auto;border:0;background:var(--bg);justify-content:flex-start;padding:0 0 12px}
+  nav button{flex:none;padding:9px 18px}
+  body{padding-block:0 40px}
+}
+
+section[hidden]{display:none}
+.grid{display:grid;gap:14px;grid-template-columns:1fr}
+@media (min-width:760px){ .grid.two{grid-template-columns:1fr 1fr} .span2{grid-column:1/-1} }
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
+.card h2{font:600 12px var(--font-body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+
+.readings{display:grid;gap:14px;grid-template-columns:1fr 1fr}
+.big{font:700 44px/1 var(--font-display);letter-spacing:-.03em}
+.big small{font:500 18px var(--font-data);color:var(--muted);margin-left:3px;letter-spacing:0}
+.t-temp{color:var(--temp)} .t-hum{color:var(--hum)}
+.sub{margin-top:8px;font-size:13px;color:var(--muted)}
+
+.rain{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.rain-state{font:700 26px/1.1 var(--font-display)}
+.rain.wet{background:var(--rain-tint)}
+.meter{flex:1 1 160px;min-width:140px}
+.meter .bar{height:10px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);overflow:hidden}
+.meter .bar i{display:block;height:100%;background:var(--rain);width:0;transition:width .6s}
+.meter p{margin:6px 0 0;font-size:12px;color:var(--muted)}
+
+.advice{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.advice li{display:flex;gap:10px;padding:10px 12px;border-radius:10px;background:var(--surface-2);font-size:14px}
+.advice li b{display:block;font-weight:600}
+.advice li.warn{background:var(--rain-tint)} .advice li.bad{background:var(--bad-tint)} .advice li.ok{background:var(--good-tint)}
+.tag{flex:none;align-self:flex-start;font:600 11px var(--font-data);text-transform:uppercase;letter-spacing:.05em;padding:2px 7px;border-radius:6px;background:var(--surface);border:1px solid var(--line)}
+
+.chart{width:100%;height:auto;display:block}
+.chart text{font:11px var(--font-data);fill:var(--muted)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px}
+.chart-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.chart-head b{font-weight:600}
+
+.board{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.nodemcu{width:96px;height:150px;border-radius:10px;background:#1f2937;position:relative;flex:none;border:2px solid #0b0f14}
+.nodemcu::before{content:"ESP8266";position:absolute;top:12px;left:0;right:0;text-align:center;color:#cbd5e1;font:600 10px var(--font-data);letter-spacing:.08em}
+.nodemcu .led{position:absolute;bottom:16px;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#3b4350;transition:.2s}
+.nodemcu .led.on{background:#ffd54f;box-shadow:0 0 14px 4px rgba(255,213,79,.7)}
+.nodemcu em{position:absolute;bottom:34px;left:0;right:0;text-align:center;color:#94a3b8;font:400 9px var(--font-data);font-style:normal}
+.facts{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13px}
+.facts dt{color:var(--muted)} .facts dd{margin:0;text-align:right}
+
+.btnrow{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--surface-2);border-radius:10px;padding:9px 14px;cursor:pointer;font-weight:500}
+.btn:hover{border-color:var(--leaf)}
+.btn.primary{background:var(--leaf);color:var(--leaf-ink);border-color:var(--leaf);font-weight:600}
+.btn[aria-pressed="true"]{background:var(--rain-tint);border-color:var(--rain)}
+.hint{font-size:12px;color:var(--muted);margin:10px 0 0}
+
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:6px 14px;cursor:pointer;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--leaf);color:var(--leaf-ink);border-color:var(--leaf);font-weight:600}
+.summary{display:flex;flex-wrap:wrap;gap:6px 22px;margin-bottom:12px;font-size:13px;color:var(--muted)}
+.summary b{color:var(--ink);font-family:var(--font-data);font-weight:500}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:420px}
+th,td{text-align:left;padding:9px 14px;border-bottom:1px solid var(--line)}
+th{font:600 11px var(--font-body);letter-spacing:.07em;text-transform:uppercase;color:var(--muted);background:var(--surface-2);position:sticky;top:0}
+td.r,th.r{text-align:right}
+tr:last-child td{border-bottom:0}
+.pill{display:inline-block;border-radius:99px;padding:1px 10px;font-size:12px;font-weight:600}
+.pill.dry{background:var(--good-tint);color:var(--leaf)} .pill.rain{background:var(--rain-tint);color:var(--rain)}
+td.hi{color:var(--bad);font-weight:600}
+
+.log{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.log li{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
+.log li.rain{background:var(--rain-tint)} .log li.bad{background:var(--bad-tint)} .log li.ok{background:var(--good-tint)}
+.log time{margin-left:auto;font:400 12px var(--font-data);color:var(--muted);white-space:nowrap;padding-left:8px}
+.log b{font-weight:600}
+.empty{padding:24px;text-align:center;color:var(--muted)}
+.pagination{display:flex;align-items:center;justify-content:center;gap:12px;padding:14px}
+.pagination[hidden]{display:none}
+.pagination span{font:12px var(--font-data);color:var(--muted)}
+@media print{
+  body{padding:0;background:#fff;color:#000}
+  body *{visibility:hidden}
+  #alerts,#alerts *{visibility:visible}
+  #alerts{display:block!important;position:absolute;inset:0;padding:0}
+  #alerts .grid{display:block}
+  #alerts .grid>.card:first-child,#alertActions{display:none!important}
+  #alertReport{border:0;padding:0}
+  #alertReport h2{color:#000}
+  #log li{break-inside:avoid;background:#fff!important;color:#000}
+  #log .sub,#log time{color:#333}
+  nav,header{display:none!important}
+}
+
+form{display:grid;gap:14px}
+.field{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.field label{font-weight:500}
+.field small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.input{display:flex;align-items:center;gap:6px}
+input[type=number]{width:84px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font:500 15px var(--font-data);text-align:right}
+.switch{position:relative;width:48px;height:28px;border-radius:99px;border:1px solid var(--line);background:var(--surface-2);cursor:pointer;padding:0}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--muted);transition:.2s}
+.switch[aria-checked="true"]{background:var(--leaf);border-color:var(--leaf)}
+.switch[aria-checked="true"]::after{left:23px;background:var(--leaf-ink)}
+.err{color:var(--bad);font-size:12px;min-height:16px}
+
+.toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);opacity:0;pointer-events:none;
+  background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:500;font-size:14px;transition:.25s;z-index:30;max-width:calc(100% - 32px)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media (min-width:760px){.toast{bottom:28px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="brand"><h1>EcoSense</h1><span>Vegetable plot, Cabadbaran City</span></div>
+    <div class="status"><span class="demo-tag">XAMPP · MySQL</span><span class="dot off" id="dot"></span><span id="statusText">Connecting to database</span></div>
+  </header>
+
+  <nav role="tablist" aria-label="Sections">
+    <button role="tab" id="tab-dashboard" data-tab="dashboard" aria-selected="true">Dashboard</button>
+    <button role="tab" id="tab-history" data-tab="history" aria-selected="false">History</button>
+    <button role="tab" id="tab-alerts" data-tab="alerts" aria-selected="false">Alerts<span class="badge" id="badge" hidden>0</span></button>
+  </nav>
+
+  <!-- DASHBOARD -->
+  <section id="dashboard" role="tabpanel" aria-labelledby="tab-dashboard">
+    <div class="grid two">
+      <div class="card span2" id="rainCard">
+        <h2>Rain sensor</h2>
+        <div class="rain">
+          <div>
+            <div class="rain-state" id="rainState">Dry</div>
+            <div class="sub" id="rainSince">No rain detected</div>
+          </div>
+          <div class="meter">
+            <div class="bar"><i id="wetBar"></i></div>
+            <p>Digital output <span class="num" id="wetPct">--</span> · DO value <span class="num" id="rawVal">--</span></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card"><h2>Air temperature</h2>
+        <div class="big t-temp"><span id="tempVal" class="num">--</span><small>°C</small></div>
+        <div class="sub" id="tempSub">DHT22 sensor</div></div>
+      <div class="card"><h2>Relative humidity</h2>
+        <div class="big t-hum"><span id="humVal" class="num">--</span><small>%</small></div>
+        <div class="sub" id="humSub">DHT22 sensor</div></div>
+
+      <div class="card span2"><h2>What to do now</h2><ul class="advice" id="advice"></ul></div>
+
+      <div class="card span2">
+        <div class="chart-head"><h2 style="margin:0">Last 60 readings</h2><span class="sub" style="margin:0" id="rangeLabel"></span></div>
+        <div style="margin-top:12px">
+          <div class="chart-head"><b class="t-temp">Temperature</b><span class="num sub" style="margin:0" id="tempRange"></span></div>
+          <svg class="chart" id="chartT" viewBox="0 0 640 140" role="img" aria-label="Temperature over the last 60 readings"></svg>
+        </div>
+        <div style="margin-top:10px">
+          <div class="chart-head"><b class="t-hum">Humidity</b><span class="num sub" style="margin:0" id="humRange"></span></div>
+          <svg class="chart" id="chartH" viewBox="0 0 640 140" role="img" aria-label="Humidity over the last 60 readings"></svg>
+        </div>
+        <div class="legend"><span><i style="background:var(--rain-tint);border:1px solid var(--rain)"></i>Rain detected</span><span>Newest reading is at the right edge</span></div>
+      </div>
+
+      <div class="card"><h2>Device</h2>
+        <div class="board">
+          <div class="nodemcu" aria-hidden="true"><em>built-in LED</em><span class="led" id="led"></span></div>
+          <dl class="facts" style="flex:1 1 160px">
+            <dt>Board</dt><dd>ESP8266 NodeMCU</dd>
+            <dt>Sensors</dt><dd>DHT22, rain module (DO)</dd>
+            <dt>Send interval</dt><dd class="num">10 s</dd>
+            <dt>LED alert</dt><dd id="ledText">Off</dd>
+            <dt>Last reading</dt><dd class="num" id="lastSeen">--</dd>
+          </dl>
+        </div>
+      </div>
+
+      <div class="card"><h2>Hardware connection</h2>
+        <p class="hint">Waiting for your ESP8266 to send real sensor readings. Charts and history will stay empty until hardware data arrives.</p>
+        <p class="hint">Send readings to <span class="num">api.php?action=reading</span>.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- HISTORY -->
+  <section id="history" role="tabpanel" aria-labelledby="tab-history" hidden>
+    <div class="chips" id="filters">
+      <button class="chip" data-f="all" aria-pressed="true">All readings</button>
+      <button class="chip" data-f="rain" aria-pressed="false">Rain only</button>
+      <button class="chip" data-f="alerts" aria-pressed="false">Above thresholds</button>
+    </div>
+    <div class="summary" id="summary"></div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Date</th><th>Time</th><th class="r">Temp (°C)</th><th class="r">Humidity (%)</th><th>Rain</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="pagination" id="historyPagination" hidden>
+      <button class="btn" id="previousPage" type="button">Previous</button>
+      <span id="pageLabel" aria-live="polite"></span>
+      <button class="btn" id="nextPage" type="button">Next</button>
+    </div>
+    <p class="hint">Showing 10 readings per page.</p>
+  </section>
+
+  <!-- ALERTS -->
+  <section id="alerts" role="tabpanel" aria-labelledby="tab-alerts" hidden>
+    <div class="grid two" style="align-items:start">
+      <div class="card">
+        <h2>Alert settings</h2>
+        <form id="settings" novalidate>
+          <div class="field"><label for="tHigh">High temperature<small>Warn when air is hotter than this</small></label>
+            <div class="input"><input id="tHigh" type="number" min="20" max="50" step="0.5"><span class="num">°C</span></div></div>
+          <div class="field"><label for="hHigh">High humidity<small>Warn when air is more humid than this</small></label>
+            <div class="input"><input id="hHigh" type="number" min="50" max="100" step="1"><span class="num">%</span></div></div>
+          <div class="field"><label id="ledLabel">Light the LED when it rains<small>Uses the LED built into the NodeMCU</small></label>
+            <button type="button" class="switch" id="ledSwitch" role="switch" aria-checked="true" aria-labelledby="ledLabel"></button></div>
+          <div class="err" id="err" role="alert"></div>
+          <button class="btn primary" type="submit">Save settings</button>
+        </form>
+      </div>
+      <div class="card" id="alertReport">
+        <div class="chart-head">
+          <h2>Alert history</h2>
+          <div class="btnrow" id="alertActions">
+            <button class="btn" id="saveAlerts" type="button">Save as PDF</button>
+          </div>
+        </div>
+        <ul class="log" id="log" aria-live="polite"></ul>
+      </div>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var store = {
+    get:function(k,d){ try{ var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+    set:function(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+  };
+
+  var settings = Object.assign({ tHigh:35, hHigh:90, led:true }, store.get('ecosense-settings', {}));
+  var databaseState = 'Connecting to database';
+  var databaseOnline = false;
+  var N = 60, POLL_INTERVAL = 10000;
+  var settingsLoadedFromDatabase = false;
+  var readings = [], alerts = [];
+  var rainStart = null;
+  var historyPage = 1, historyTotal = 0, historyRequestId = 0;
+
+  function rnd(a,b){ return a + Math.random()*(b-a); }
+  function pad(n){ return (n<10?'0':'')+n; }
+  function date(t){ var d = new Date(t); return pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear(); }
+  function clock(t){ var d = new Date(t); return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds()); }
+  function requestApi(action, payload, params){
+    var query = 'api.php?action='+encodeURIComponent(action);
+    if(params){
+      Object.keys(params).forEach(function(key){
+        query += '&'+encodeURIComponent(key)+'='+encodeURIComponent(params[key]);
+      });
+    }
+    return fetch(query, {
+      method: payload ? 'POST' : 'GET',
+      headers: payload ? { 'Content-Type':'application/json' } : {},
+      body: payload ? JSON.stringify(payload) : undefined
+    }).then(function(response){
+      return response.json().catch(function(){ return {}; }).then(function(data){
+        if(!response.ok) throw new Error(data.error || 'Database request failed.');
+        return data;
+      });
+    });
+  }
+  function setDatabaseState(online, message){
+    databaseOnline = online;
+    databaseState = message;
+    $('statusText').textContent = databaseState;
+    $('dot').classList.toggle('off', !databaseOnline || readings.length===0);
+  }
+  function connectDatabase(){
+    requestApi('bootstrap').then(function(data){
+      if(!settingsLoadedFromDatabase){
+        settings = data.settings;
+        settingsLoadedFromDatabase = true;
+        fillSettings();
+      }
+      readings = data.readings;
+      alerts = data.alerts || [];
+      renderLog();
+      rainStart = null;
+      if(readings.length){
+        var latest = readings[readings.length-1];
+        if(latest.rain){
+          for(var i=readings.length-1;i>=0 && readings[i].rain;i--) rainStart = readings[i].t;
+        }
+      }
+      setDatabaseState(true, readings.length ? 'Database connected' : 'Waiting for hardware');
+      renderAll();
+    }).catch(function(error){
+      setDatabaseState(false, 'Database offline');
+      console.error('Could not connect to the EcoSense database:', error);
+    });
+  }
+
+  function advise(r){
+    var out = [];
+    if(r.rain){
+      out.push({ lv:'warn', tag:'Rain', h:'Rain is falling on the plot', p:'Cover seedbeds, hold off spraying, and skip watering until the rain stops.' });
+    }
+    if(r.hum>settings.hHigh){
+      out.push({ lv:'warn', tag:'Humid', h:'Humidity is above '+settings.hHigh+'%', p:'Wet leaves and humid air favor fungal disease. Avoid overhead watering and keep rows ventilated.' });
+    }
+    if(r.temp>settings.tHigh){
+      out.push({ lv:'bad', tag:'Hot', h:'Air temperature is above '+settings.tHigh+' °C', p:'Give leafy vegetables shade and water in the early morning or evening.' });
+    }
+    if(!out.length){
+      out.push({ lv:'ok', tag:'OK', h:'Conditions are normal', p:'Good time for spraying, weeding, or transplanting.' });
+    }
+    return out;
+  }
+
+  function currentTab(){ var s = document.querySelector('nav [aria-selected="true"]'); return s ? s.dataset.tab : 'dashboard'; }
+
+  /* ---------- rendering ---------- */
+  function renderNow(){
+    var r = readings[readings.length-1];
+    if(!r){
+      $('tempVal').textContent = '--';
+      $('humVal').textContent = '--';
+      $('tempSub').textContent = 'Waiting for DHT22 sensor';
+      $('humSub').textContent = 'Waiting for DHT22 sensor';
+      $('rainState').textContent = 'No reading yet';
+      $('rainState').style.color = 'var(--muted)';
+      $('rainCard').classList.remove('wet');
+      $('rainSince').textContent = 'Waiting for rain sensor data';
+      $('wetBar').style.width = '0%'; $('wetPct').textContent = '--'; $('rawVal').textContent = '--';
+      $('led').classList.remove('on'); $('ledText').textContent = 'Off';
+      $('lastSeen').textContent = '--';
+      $('advice').innerHTML = '<li class="ok"><span class="tag">Waiting</span><div><b>No sensor readings yet</b>Connect the ESP8266 to see field conditions and recommendations.</div></li>';
+      $('statusText').textContent = databaseState;
+      $('dot').classList.toggle('off', !databaseOnline || readings.length===0);
+      return;
+    }
+    $('tempVal').textContent = r.temp.toFixed(1);
+    $('humVal').textContent = Math.round(r.hum);
+    $('tempSub').textContent = r.temp>settings.tHigh ? 'Above your '+settings.tHigh+' °C limit' : 'Within your '+settings.tHigh+' °C limit';
+    $('humSub').textContent = r.hum>settings.hHigh ? 'Above your '+settings.hHigh+'% limit' : 'Within your '+settings.hHigh+'% limit';
+    $('rainState').textContent = r.rain ? 'Rain detected' : 'Dry';
+    $('rainState').style.color = r.rain ? 'var(--rain)' : 'var(--leaf)';
+    $('rainCard').classList.toggle('wet', r.rain);
+    $('rainSince').textContent = r.rain && rainStart ? 'Since '+clock(rainStart) : 'No rain detected';
+    var w = r.rain ? 100 : 0;
+    $('wetBar').style.width = w+'%';
+    $('wetPct').textContent = r.rain ? 'Wet' : 'Dry';
+    $('rawVal').textContent = r.raw;
+    var led = r.rain && settings.led;
+    $('led').classList.toggle('on', led); $('ledText').textContent = led ? 'On' : 'Off';
+    $('lastSeen').textContent = clock(r.t);
+    var html = advise(r).map(function(a){
+      return '<li class="'+a.lv+'"><span class="tag">'+a.tag+'</span><div><b>'+a.h+'</b>'+a.p+'</div></li>';
+    }).join('');
+    $('advice').innerHTML = html;
+    $('statusText').textContent = databaseState;
+    $('dot').classList.toggle('off', !databaseOnline);
+  }
+
+  function chart(svg, key, color, unit, fmt){
+    var data = readings.slice(-N), W = Math.max(280, Math.round(svg.parentNode.clientWidth || 640)), H = 140, L = 38, R = 58, T = 10, B = 18;
+    if(!data.length){
+      svg.setAttribute('viewBox','0 0 '+W+' '+H);
+      svg.innerHTML = '';
+      return null;
+    }
+    var vals = data.map(function(d){ return d[key]; });
+    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+    var padv = Math.max(1, (hi-lo)*0.15); lo = Math.floor(lo - padv); hi = Math.ceil(hi + padv);
+    var x = function(i){ return L + (W-L-R) * (data.length<2?0:i/(data.length-1)); };
+    var y = function(v){ return T + (H-T-B) * (1-(v-lo)/(hi-lo)); };
+    svg.setAttribute('viewBox','0 0 '+W+' '+H);
+    var s = '';
+    // rain bands
+    var i = 0;
+    while(i<data.length){
+      if(data[i].rain){ var j = i; while(j+1<data.length && data[j+1].rain) j++;
+        var x0 = x(Math.max(0,i-0.5)), x1 = x(Math.min(data.length-1,j+0.5));
+        s += '<rect x="'+x0.toFixed(1)+'" y="'+T+'" width="'+(x1-x0).toFixed(1)+'" height="'+(H-T-B)+'" fill="var(--rain-tint)"/>'; i = j+1;
+      } else i++;
+    }
+    // grid + axis labels
+    for(var k=0;k<=2;k++){
+      var v = lo + (hi-lo)*k/2, yy = y(v);
+      s += '<line x1="'+L+'" x2="'+(W-R)+'" y1="'+yy.toFixed(1)+'" y2="'+yy.toFixed(1)+'" stroke="var(--line)" stroke-width="1"/>';
+      s += '<text x="'+(L-6)+'" y="'+(yy+4).toFixed(1)+'" text-anchor="end">'+fmt(v)+'</text>';
+    }
+    var pts = data.map(function(d,ix){ return x(ix).toFixed(1)+','+y(d[key]).toFixed(1); });
+    var area = 'M'+x(0).toFixed(1)+','+(H-B)+' L'+pts.join(' L')+' L'+x(data.length-1).toFixed(1)+','+(H-B)+' Z';
+    s += '<path d="'+area+'" fill="'+color+'" opacity=".12"/>';
+    s += '<polyline points="'+pts.join(' ')+'" fill="none" stroke="'+color+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+    var ly = y(data[data.length-1][key]);
+    s += '<circle cx="'+x(data.length-1).toFixed(1)+'" cy="'+ly.toFixed(1)+'" r="4.5" fill="'+color+'" stroke="var(--surface)" stroke-width="2"/>';
+    var latestValue = key==='temp' ? data[data.length-1][key].toFixed(1) : Math.round(data[data.length-1][key]);
+    var labelY = Math.max(T+10, Math.min(H-B-2, ly));
+    s += '<rect x="'+(x(data.length-1)+7).toFixed(1)+'" y="'+(labelY-10).toFixed(1)+'" width="49" height="18" rx="4" fill="var(--surface)" opacity=".94"/>';
+    s += '<text x="'+(x(data.length-1)+10).toFixed(1)+'" y="'+(labelY+4).toFixed(1)+'" text-anchor="start" fill="'+color+'" style="font-weight:600">'+latestValue+' '+unit+'</text>';
+    s += '<text x="'+L+'" y="'+(H-3)+'">'+clock(data[0].t)+'</text><text x="'+(W-R)+'" y="'+(H-3)+'" text-anchor="end">'+clock(data[data.length-1].t)+'</text>';
+    svg.innerHTML = s;
+    return { lo:Math.min.apply(null, vals), hi:Math.max.apply(null, vals) };
+  }
+
+  function renderCharts(){
+    var a = chart($('chartT'), 'temp', 'var(--temp)', '°C', function(v){ return Math.round(v); });
+    var b = chart($('chartH'), 'hum', 'var(--hum)', '%', function(v){ return Math.round(v); });
+    if(!a || !b){
+      $('tempRange').textContent = '--';
+      $('humRange').textContent = '--';
+      $('rangeLabel').textContent = 'Waiting for first reading';
+      return;
+    }
+    $('tempRange').textContent = a.lo.toFixed(1)+' to '+a.hi.toFixed(1)+' °C';
+    $('humRange').textContent = Math.round(b.lo)+' to '+Math.round(b.hi)+' %';
+    var d = readings.slice(-N); $('rangeLabel').textContent = clock(d[0].t)+' to '+clock(d[d.length-1].t);
+  }
+
+  var filter = 'all';
+  function renderHistory(){
+    var requestId = ++historyRequestId;
+    $('rows').innerHTML = '<tr><td colspan="5" class="empty">Loading readings…</td></tr>';
+    requestApi('history', null, { page:historyPage, filter:filter }).then(function(data){
+      if(requestId!==historyRequestId) return;
+      historyTotal = data.total;
+      var pageCount = Math.ceil(historyTotal/10);
+      if(pageCount && historyPage>pageCount){
+        historyPage = pageCount;
+        renderHistory();
+        return;
+      }
+      $('rows').innerHTML = data.readings.length ? data.readings.map(function(r){
+        return '<tr><td class="num">'+date(r.t)+'</td><td class="num">'+clock(r.t)+'</td><td class="r num'+(r.temp>settings.tHigh?' hi':'')+'">'+r.temp.toFixed(1)+'</td><td class="r num'+(r.hum>settings.hHigh?' hi':'')+'">'+Math.round(r.hum)+'</td><td><span class="pill '+(r.rain?'rain':'dry')+'">'+(r.rain?'Rain':'Dry')+'</span></td></tr>';
+      }).join('') : '<tr><td colspan="5" class="empty">No readings match this filter yet.</td></tr>';
+      $('summary').innerHTML = '<span>Matching readings <b>'+historyTotal+'</b></span>';
+      $('historyPagination').hidden = pageCount<=1;
+      $('previousPage').disabled = historyPage<=1;
+      $('nextPage').disabled = historyPage>=pageCount;
+      $('pageLabel').textContent = pageCount ? 'Page '+historyPage+' of '+pageCount : 'Page 0 of 0';
+    }).catch(function(error){
+      if(requestId!==historyRequestId) return;
+      $('rows').innerHTML = '<tr><td colspan="5" class="empty">Could not load reading history.</td></tr>';
+      $('summary').textContent = error.message;
+      $('historyPagination').hidden = true;
+      console.error('Could not load reading history:', error);
+    });
+  }
+
+  function renderLog(){
+    $('log').innerHTML = alerts.length ? alerts.map(function(a){
+      return '<li class="'+a.kind+'"><div><b>'+a.title+'</b><div class="sub" style="margin:2px 0 0">'+a.text+'</div></div><time>'+date(a.t)+' '+clock(a.t)+'</time></li>';
+    }).join('') : '<li class="empty">No alerts yet.</li>';
+  }
+
+  function renderAll(){
+    renderNow(); renderCharts();
+    if(currentTab()==='history') renderHistory();
+  }
+
+  /* ---------- tabs ---------- */
+  function showTab(name, push){
+    ['dashboard','history','alerts'].forEach(function(t){
+      $(t).hidden = t!==name;
+      $('tab-'+t).setAttribute('aria-selected', t===name ? 'true' : 'false');
+    });
+    if(name==='history') renderHistory();
+    if(name==='alerts') renderLog();
+    if(push!==false){ try{ history.replaceState(null,'','#'+name); }catch(e){} }
+    if(push!==false) window.scrollTo(0,0);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('nav button'), function(b){
+    b.addEventListener('click', function(){ showTab(b.dataset.tab); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('#filters .chip'), function(c){
+    c.addEventListener('click', function(){
+      filter = c.dataset.f;
+      historyPage = 1;
+      Array.prototype.forEach.call(document.querySelectorAll('#filters .chip'), function(x){ x.setAttribute('aria-pressed', x===c ? 'true':'false'); });
+      renderHistory();
+    });
+  });
+  $('previousPage').addEventListener('click', function(){
+    if(historyPage>1){ historyPage--; renderHistory(); }
+  });
+  $('nextPage').addEventListener('click', function(){
+    if(historyPage<Math.ceil(historyTotal/10)){ historyPage++; renderHistory(); }
+  });
+
+  $('saveAlerts').addEventListener('click', function(){
+    if(!alerts.length){ toast('There are no alerts to save yet'); return; }
+    window.print();
+  });
+
+  /* ---------- settings ---------- */
+  function fillSettings(){
+    $('tHigh').value = settings.tHigh; $('hHigh').value = settings.hHigh;
+    $('ledSwitch').setAttribute('aria-checked', settings.led ? 'true':'false');
+  }
+  $('ledSwitch').addEventListener('click', function(){
+    this.setAttribute('aria-checked', this.getAttribute('aria-checked')==='true' ? 'false':'true');
+  });
+  $('settings').addEventListener('submit', function(e){
+    e.preventDefault();
+    var t = parseFloat($('tHigh').value), h = parseFloat($('hHigh').value);
+    if(isNaN(t) || t<20 || t>50){ $('err').textContent = 'Enter a temperature between 20 and 50 °C.'; return; }
+    if(isNaN(h) || h<50 || h>100){ $('err').textContent = 'Enter a humidity between 50 and 100 %.'; return; }
+    $('err').textContent = '';
+    settings = { tHigh:t, hHigh:h, led:$('ledSwitch').getAttribute('aria-checked')==='true' };
+    store.set('ecosense-settings', settings);
+    requestApi('settings', settings).then(function(){
+      setDatabaseState(true, 'Database connected');
+      toast('Settings saved to database');
+    }).catch(function(error){
+      setDatabaseState(false, 'Database offline');
+      $('err').textContent = 'Settings saved on this device, but not in the database: '+error.message;
+    });
+    renderAll();
+  });
+
+  var toastTimer;
+  function toast(msg){
+    var t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 2200);
+  }
+
+  /* ---------- boot ---------- */
+  fillSettings(); renderLog(); renderAll();
+  connectDatabase();
+  var h = (location.hash||'').replace('#','');
+  if(h==='history' || h==='alerts') showTab(h, false);
+  setInterval(connectDatabase, POLL_INTERVAL);
+  var rz; window.addEventListener('resize', function(){ clearTimeout(rz); rz = setTimeout(renderCharts, 120); });
+})();
+</script>
+
+</body></html>
